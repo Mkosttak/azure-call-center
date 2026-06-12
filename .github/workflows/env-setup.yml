@@ -1,0 +1,54 @@
+name: CI – Environment Setup & Verify
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: 'latest'
+
+jobs:
+  verify-env:
+    name: Verify Dev Environment (Node 24 LTS + pnpm)
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Kaynak kodu al ──────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. pnpm'i corepack üzerinden etkinleştir ──────────────────────────
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+
+      # ── 3. Node.js 24 LTS kur, pnpm önbelleği yapılandır ─────────────────
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      # ── 4. pnpm sürümünü sabitle ──────────────────────────────────────────
+      - name: Prepare pnpm
+        run: corepack prepare pnpm@${{ env.PNPM_VERSION }} --activate
+
+      # ── 5. Sürümleri doğrula ──────────────────────────────────────────────
+      - name: Verify tool versions
+        run: |
+          echo "=== node -v ===" && node -v
+          echo "=== pnpm -v ===" && pnpm -v
+          echo "=== git --version ===" && git --version
+          echo "=== npm -v ===" && npm -v
+
+      # ── 6. Node 24 olduğunu assert et ─────────────────────────────────────
+      - name: Assert Node 24
+        run: |
+          NODE_MAJOR=$(node -e "process.stdout.write(process.versions.node.split('.')[0])")
+          if [ "$NODE_MAJOR" != "24" ]; then
+            echo "ERROR: Expected Node 24, got $NODE_MAJOR" && exit 1
+          fi
+          echo "Node major version OK: $NODE_MAJOR"
